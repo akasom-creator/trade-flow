@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { Inter, Outfit } from "next/font/google";
+import "./globals.css";
+
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+});
+
+const outfit = Outfit({
+  variable: "--font-outfit",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "TradeFlow Nigeria | Digital Import & Export Assistant",
+  description: "Accelerating Nigerian Trade with AI-powered Import & Export Guides, Duty Prediction, and a Verified Global Marketplace.",
+};
+
+import { AuthProvider } from "@/context/AuthContext";
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="en" className="scroll-smooth">
+      <body
+        className={`${inter.variable} ${outfit.variable} antialiased font-sans`}
+      >
+        <AuthProvider>{children}</AuthProvider>
+      </body>
+    </html>
+  );
+}

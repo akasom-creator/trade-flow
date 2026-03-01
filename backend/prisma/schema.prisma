@@ -1,0 +1,733 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                  String              @id @default(uuid())
+  email               String              @unique
+  passwordHash        String
+  firstName           String
+  lastName            String
+  phone               String?
+  businessName        String?
+  businessType        String?
+  role                UserRole            @default(USER)
+  tier                UserTier            @default(FREE)
+  tierExpiresAt       DateTime?
+  status              UserStatus          @default(ACTIVE)
+  kycStatus           KYCStatus           @default(NOT_SUBMITTED)
+  nin                 String?
+  bvn                 String?
+  cacNumber           String?
+  kycDocuments        String?
+  kycVerifiedAt       DateTime?
+  creditLimit         Decimal             @default(0) @db.Decimal(15, 2)
+  availableCredit     Decimal             @default(0) @db.Decimal(15, 2)
+  emailVerified       Boolean             @default(false)
+  lastLoginAt         DateTime?
+  failedLoginAttempts Int                 @default(0)
+  lockedUntil         DateTime?
+  refreshToken        String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  auditLogs           AuditLog[]
+  creditTransactions  CreditTransaction[]
+  documents           Document[]
+  exportProjects      ExportProject[]
+  payments            Payment[]
+  readinessResults    ReadinessResult[]
+  reputation          ReputationScore?
+  reviewsGiven        Review[]
+  savedExportGuides   SavedExportGuide[]
+  serviceProvider     ServiceProvider?
+  tradeListings      TradeListing[]
+
+  @@index([email])
+  @@index([role])
+  @@index([tier])
+  @@map("users")
+}
+
+model ProductCategory {
+  id          String    @id @default(uuid())
+  name        String    @unique
+  description String?
+  iconName    String?
+  createdAt   DateTime  @default(now())
+  products    Product[]
+
+  @@map("product_categories")
+}
+
+model Product {
+  id                String             @id @default(uuid())
+  name              String
+  hsCode            String?
+  categoryId        String
+  description       String?
+  isRestricted      Boolean            @default(false)
+  isFlagged         Boolean            @default(false)
+  flagReason        String?
+  restrictions      String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  exportProjects    ExportProject[]
+  exportRules       ExportRule[]
+  importRules       ImportRule[]
+  category          ProductCategory    @relation(fields: [categoryId], references: [id])
+  savedExportGuides SavedExportGuide[]
+
+  @@index([name])
+  @@index([categoryId])
+  @@map("products")
+}
+
+model Country {
+  id                       String             @id @default(uuid())
+  name                     String             @unique
+  code                     String             @unique
+  region                   String?
+  hasTradeAgreement        Boolean            @default(false)
+  agreementDetails         String?
+  isFlagged                Boolean            @default(false)
+  flagReason               String?
+  createdAt                DateTime           @default(now())
+  exportProjects           ExportProject[]
+  exportRulesAsDestination ExportRule[]
+  importRulesAsOrigin      ImportRule[]
+  savedExportGuides        SavedExportGuide[]
+
+  @@index([code])
+  @@map("countries")
+}
+
+model NigerianAgency {
+  id                 String             @id @default(uuid())
+  name               String             @unique
+  fullName           String
+  description        String?
+  website            String?
+  contactInfo        String?
+  createdAt          DateTime           @default(now())
+  exportRuleAgencies ExportRuleAgency[]
+
+  @@map("nigerian_agencies")
+}
+
+model RequiredDocument {
+  id                  String               @id @default(uuid())
+  name                String               @unique
+  description         String?
+  issuingBody         String?
+  avgCostNGN          Decimal?             @db.Decimal(15, 2)
+  avgDays             Int?
+  createdAt           DateTime             @default(now())
+  exportRuleDocuments ExportRuleDocument[]
+
+  @@map("required_documents")
+}
+
+model ExportRule {
+  id            String               @id @default(uuid())
+  productId     String
+  destinationId String?
+  exportMethod  ExportMethod?
+  minCostNGN    Decimal              @default(0) @db.Decimal(15, 2)
+  maxCostNGN    Decimal              @default(0) @db.Decimal(15, 2)
+  minDays       Int                  @default(0)
+  maxDays       Int                  @default(0)
+  warnings      String?
+  specialNotes  String?
+  isActive      Boolean              @default(true)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  createdBy     String?
+  agencies      ExportRuleAgency[]
+  documents     ExportRuleDocument[]
+  destination   Country?             @relation(fields: [destinationId], references: [id])
+  product       Product              @relation(fields: [productId], references: [id])
+
+  @@unique([productId, destinationId, exportMethod])
+  @@index([productId])
+  @@index([isActive])
+  @@map("export_rules")
+}
+
+model ExportRuleAgency {
+  id           String         @id @default(uuid())
+  exportRuleId String
+  agencyId     String
+  stepOrder    Int            @default(0)
+  purpose      String?
+  agency       NigerianAgency @relation(fields: [agencyId], references: [id])
+  exportRule   ExportRule     @relation(fields: [exportRuleId], references: [id], onDelete: Cascade)
+
+  @@unique([exportRuleId, agencyId])
+  @@map("export_rule_agencies")
+}
+
+model ExportRuleDocument {
+  id           String           @id @default(uuid())
+  exportRuleId String
+  documentId   String
+  isMandatory  Boolean          @default(true)
+  stepOrder    Int              @default(0)
+  notes        String?
+  document     RequiredDocument @relation(fields: [documentId], references: [id])
+  exportRule   ExportRule       @relation(fields: [exportRuleId], references: [id], onDelete: Cascade)
+
+  @@unique([exportRuleId, documentId])
+  @@map("export_rule_documents")
+}
+
+model SavedExportGuide {
+  id             String       @id @default(uuid())
+  userId         String
+  productId      String
+  destinationId  String
+  exportMethod   ExportMethod
+  quantity       String?
+  quantityUnit   String?
+  generatedGuide String
+  createdAt      DateTime     @default(now())
+  destination    Country      @relation(fields: [destinationId], references: [id])
+  product        Product      @relation(fields: [productId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("saved_export_guides")
+}
+
+model ReadinessQuestion {
+  id           String            @id @default(uuid())
+  question     String
+  questionType QuestionType
+  options      String?
+  weight       Decimal           @default(1) @db.Decimal(5, 2)
+  category     String
+  helpText     String?
+  order        Int               @default(0)
+  isActive     Boolean           @default(true)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  answers      ReadinessAnswer[]
+
+  @@index([isActive, order])
+  @@map("readiness_questions")
+}
+
+model ReadinessResult {
+  id          String            @id @default(uuid())
+  userId      String
+  productName String
+  totalScore  Decimal           @db.Decimal(5, 2)
+  maxScore    Decimal           @db.Decimal(5, 2)
+  percentage  Decimal           @db.Decimal(5, 2)
+  status      String
+  actionItems String?
+  aiInsights  String?           // New field for Gemini insights
+  createdAt   DateTime          @default(now())
+  answers     ReadinessAnswer[]
+  user        User              @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("readiness_results")
+}
+
+model ReadinessAnswer {
+  id         String            @id @default(uuid())
+  resultId   String
+  questionId String
+  answer     String
+  score      Decimal           @db.Decimal(5, 2)
+  question   ReadinessQuestion @relation(fields: [questionId], references: [id])
+  result     ReadinessResult   @relation(fields: [resultId], references: [id], onDelete: Cascade)
+
+  @@map("readiness_answers")
+}
+
+model ServiceProvider {
+  id               String          @id @default(uuid())
+  userId           String          @unique
+  businessName     String
+  category         ServiceCategory
+  description      String?
+  services         String?
+  status           ProviderStatus  @default(PENDING)
+  isVerified       Boolean         @default(false)
+  verificationDocs String?
+  verifiedAt       DateTime?
+  verifiedBy       String?
+  rejectionReason  String?
+  address          String?
+  city             String?
+  state            String?
+  website          String?
+  yearsInBusiness  Int?
+  priceRange       String?
+  pricingDetails   String?
+  subscriptionTier String?
+  subscriptionEnd  DateTime?
+  isFeatured       Boolean         @default(false)
+  totalReviews     Int             @default(0)
+  averageRating    Decimal         @default(0) @db.Decimal(3, 2)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  reviews          Review[]
+  user             User            @relation(fields: [userId], references: [id])
+
+  @@index([status])
+  @@index([category])
+  @@index([isFeatured])
+  @@map("service_providers")
+}
+
+model Review {
+  id                 String          @id @default(uuid())
+  providerId         String
+  userId             String
+  rating             Int
+  comment            String?
+  isVerifiedPurchase Boolean         @default(false)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  provider           ServiceProvider @relation(fields: [providerId], references: [id])
+  user               User            @relation(fields: [userId], references: [id])
+
+  @@unique([providerId, userId])
+  @@index([providerId])
+  @@map("reviews")
+}
+
+model ExportProject {
+  id                 String              @id @default(uuid())
+  userId             String
+  productId          String
+  destinationId      String
+  exportMethod       ExportMethod
+  quantity           String?
+  quantityUnit       String?
+  estimatedCostMin   Decimal?            @db.Decimal(15, 2)
+  estimatedCostMax   Decimal?            @db.Decimal(15, 2)
+  estimatedDaysMin   Int?
+  estimatedDaysMax   Int?
+  status             ProjectStatus       @default(DRAFT)
+  progress           Int                 @default(0)
+  notes              String?
+  targetShipDate     DateTime?
+  actualShipDate     DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  creditTransactions CreditTransaction[]
+  documents          Document[]
+  destination        Country             @relation(fields: [destinationId], references: [id])
+  product            Product             @relation(fields: [productId], references: [id])
+  user               User                @relation(fields: [userId], references: [id])
+  milestones         ProjectMilestone[]
+  tasks              ProjectTask[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("export_projects")
+}
+
+model ProjectMilestone {
+  id          String          @id @default(uuid())
+  projectId   String
+  name        String
+  description String?
+  status      MilestoneStatus @default(NOT_STARTED)
+  order       Int             @default(0)
+  dueDate     DateTime?
+  completedAt DateTime?
+  notes       String?
+  project     ExportProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_milestones")
+}
+
+model ProjectTask {
+  id          String          @id @default(uuid())
+  projectId   String
+  title       String
+  description String?
+  status      MilestoneStatus @default(NOT_STARTED)
+  priority    String          @default("MEDIUM")
+  assignedTo  String?
+  dueDate     DateTime?
+  completedAt DateTime?
+  createdAt   DateTime        @default(now())
+  project     ExportProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("project_tasks")
+}
+
+model Document {
+  id         String         @id @default(uuid())
+  userId     String
+  projectId  String?
+  name       String
+  type       String
+  fileUrl    String
+  fileSize   Int?
+  mimeType   String?
+  status     String         @default("PENDING")
+  notes      String?
+  uploadedAt DateTime       @default(now())
+  project    ExportProject? @relation(fields: [projectId], references: [id])
+  user       User           @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([projectId])
+  @@map("documents")
+}
+
+model NigerianPort {
+  id              String       @id @default(uuid())
+  name            String       @unique
+  code            String       @unique
+  city            String
+  portType        String
+  avgClearingDays Int          @default(14)
+  riskLevel       String       @default("MEDIUM")
+  isFlagged       Boolean      @default(false)
+  notes           String?
+  importRules     ImportRule[]
+
+  @@map("nigerian_ports")
+}
+
+model ImportRule {
+  id                 String        @id @default(uuid())
+  productId          String
+  originCountryId    String?
+  portId             String?
+  dutyPercentage     Decimal       @default(0) @db.Decimal(5, 2)
+  vatPercentage      Decimal       @default(7.5) @db.Decimal(5, 2)
+  surcharges         String?
+  avgClearingDays    Int           @default(14)
+  minClearingDays    Int           @default(7)
+  maxClearingDays    Int           @default(30)
+  inspectionRisk     String        @default("MEDIUM")
+  delayFactors       String?
+  estimatedTotalCost String?
+  isActive           Boolean       @default(true)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  originCountry      Country?      @relation(fields: [originCountryId], references: [id])
+  port               NigerianPort? @relation(fields: [portId], references: [id])
+  product            Product       @relation(fields: [productId], references: [id])
+
+  @@index([productId])
+  @@index([isActive])
+  @@map("import_rules")
+}
+
+model CreditTransaction {
+  id                String            @id @default(uuid())
+  userId            String
+  projectId         String?
+  type              TransactionType
+  status            TransactionStatus @default(PENDING)
+  amountNGN         Decimal           @db.Decimal(15, 2)
+  currency          String            @default("NGN")
+  counterpartyId    String?
+  description       String?
+  releaseConditions String?
+  disputeReason     String?
+  dueDate           DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  project           ExportProject?    @relation(fields: [projectId], references: [id])
+  user              User              @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@map("credit_transactions")
+}
+
+model ReputationScore {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+  overallScore          Decimal  @default(50) @db.Decimal(5, 2)
+  paymentScore          Decimal  @default(50) @db.Decimal(5, 2)
+  deliveryScore         Decimal  @default(50) @db.Decimal(5, 2)
+  responseScore         Decimal  @default(50) @db.Decimal(5, 2)
+  totalTransactions     Int      @default(0)
+  completedTransactions Int      @default(0)
+  disputedTransactions  Int      @default(0)
+  onTimePayments        Int      @default(0)
+  latePayments          Int      @default(0)
+  lastCalculatedAt      DateTime @default(now())
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  user                  User     @relation(fields: [userId], references: [id])
+
+  @@map("reputation_scores")
+}
+
+model Payment {
+  id           String          @id @default(uuid())
+  userId       String
+  type         PaymentType
+  provider     PaymentProvider @default(PAYSTACK)
+  status       PaymentStatus   @default(PENDING)
+  amountNGN    Decimal         @db.Decimal(15, 2)
+  currency     String          @default("NGN")
+  providerRef  String?         @unique
+  providerData String?
+  planId       String?
+  tierGranted  UserTier?
+  metadata     String?
+  paidAt       DateTime?
+  createdAt    DateTime        @default(now())
+  user         User            @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
+  @@index([providerRef])
+  @@map("payments")
+}
+
+model SubscriptionPlan {
+  id                String   @id @default(uuid())
+  name              String   @unique
+  tier              UserTier
+  priceNGN          Decimal  @db.Decimal(15, 2)
+  durationDays      Int      @default(30)
+  features          String?
+  isActive          Boolean  @default(true)
+  paystackPlanCode  String?
+  flutterwavePlanId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("subscription_plans")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  oldValue   String?
+  newValue   String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([action, createdAt])
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model PlatformAnalytics {
+  id                  String   @id @default(uuid())
+  date                DateTime @unique @db.Date
+  totalUsers          Int      @default(0)
+  newUsers            Int      @default(0)
+  activeUsers         Int      @default(0)
+  freeUsers           Int      @default(0)
+  basicUsers          Int      @default(0)
+  premiumUsers        Int      @default(0)
+  totalProjects       Int      @default(0)
+  completedProjects   Int      @default(0)
+  readinessChecks     Int      @default(0)
+  totalProviders      Int      @default(0)
+  newProviders        Int      @default(0)
+  totalRevenueNGN     Decimal  @default(0) @db.Decimal(15, 2)
+  subscriptionRevenue Decimal  @default(0) @db.Decimal(15, 2)
+  escrowVolume        Decimal  @default(0) @db.Decimal(15, 2)
+  createdAt           DateTime @default(now())
+
+  @@map("platform_analytics")
+}
+
+model AdminConfig {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("admin_config")
+}
+
+model ReadinessScoreConfig {
+  id                   String   @id @default(uuid())
+  readyThreshold       Decimal  @default(80) @db.Decimal(5, 2)
+  almostReadyThreshold Decimal  @default(50) @db.Decimal(5, 2)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("readiness_score_config")
+}
+
+enum UserRole {
+  USER
+  SERVICE_PROVIDER
+  ADMIN
+}
+
+enum UserTier {
+  FREE
+  BASIC
+  PREMIUM
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_VERIFICATION
+}
+
+enum TradeType {
+  SELL
+  BUY
+  EXPORT
+  IMPORT
+}
+
+enum ListingStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CLOSED
+}
+
+model TradeListing {
+  id                String        @id @default(uuid())
+  userId            String
+  title             String
+  description       String
+  type              TradeType
+  category          ServiceCategory
+  price             Decimal?      @db.Decimal(15, 2)
+  currency          String        @default("NGN")
+  quantity          String?
+  location          String?
+  status            ListingStatus @default(ACTIVE)
+  isFeatured        Boolean       @default(false)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  user              User          @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([type])
+  @@index([category])
+  @@index([status])
+  @@map("trade_listings")
+}
+
+enum KYCStatus {
+  NOT_SUBMITTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ExportMethod {
+  AIR
+  SEA
+  LAND
+}
+
+enum QuestionType {
+  YES_NO
+  MULTIPLE_CHOICE
+  SCALE
+  TEXT
+}
+
+enum ServiceCategory {
+  CLEARING_AGENT
+  LOGISTICS
+  PACKAGING
+  CERTIFICATION
+  WAREHOUSING
+  FINANCING
+  INSURANCE
+  STANDARDIZATION
+  TEXTILES
+  AUTOMOTIVE
+  ELECTRONICS
+  MACHINERY
+  AGRICULTURAL_PRODUCTS
+  FOOD_BEVERAGES
+}
+
+enum ProviderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum ProjectStatus {
+  DRAFT
+  IN_PROGRESS
+  PENDING_DOCUMENTS
+  PENDING_APPROVAL
+  SHIPPING
+  COMPLETED
+  CANCELLED
+}
+
+enum MilestoneStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  BLOCKED
+}
+
+enum TransactionType {
+  ESCROW_HOLD
+  ESCROW_RELEASE
+  ESCROW_REFUND
+  CREDIT_ADVANCE
+  CREDIT_REPAYMENT
+  LATE_FEE
+}
+
+enum TransactionStatus {
+  PENDING
+  HELD
+  RELEASED
+  COMPLETED
+  DISPUTED
+  REFUNDED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentType {
+  SUBSCRIPTION
+  EXPORT_GUIDE
+  FEATURED_LISTING
+  LEAD_ACCESS
+  ESCROW_DEPOSIT
+}
+
+enum PaymentProvider {
+  PAYSTACK
+  FLUTTERWAVE
+  MANUAL
+}
