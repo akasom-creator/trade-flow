@@ -61,11 +61,18 @@ CREATE DATABASE tradeflow;
     ```bash
     npm install
     ```
-3.  Configure environment variables:
+3.  **Environment Variables Configuration**:
+    Create a `.env` file from the example:
     ```bash
     cp .env.example .env
     ```
-    *Update `.env` with your `DATABASE_URL`, `JWT_SECRET`, `GOOGLE_AI_KEY`, and payment keys.*
+    Open `.env` and configure the following critical keys:
+    - **Database**: `DATABASE_URL` (format: `postgresql://user:password@localhost:5432/tradeflow`)
+    - **JWT Security**: `JWT_SECRET` (provide a random secure string)
+    - **AI Advisor**: `GOOGLE_AI_KEY` (Gemini API key from Google AI Studio)
+    - **Payments**: 
+        - `PAYSTACK_SECRET_KEY` & `PAYSTACK_PUBLIC_KEY`
+        - `FLUTTERWAVE_SECRET_KEY` & `FLUTTERWAVE_PUBLIC_KEY`
 4.  Initialize the database:
     ```bash
     npx prisma db push
@@ -86,10 +93,28 @@ CREATE DATABASE tradeflow;
     ```bash
     npm install
     ```
-3.  Start the development server:
+3.  **Environment Variables Configuration**:
+    Create a `.env.local` file:
+    ```bash
+    NEXT_PUBLIC_API_URL=http://localhost:3001/api
+    ```
+4.  Start the development server:
     ```bash
     npm run dev
     ```
+
+---
+
+## 🏗️ Project Architecture
+
+TradeFlow Nigeria follows a modern decoupled architecture:
+
+- **Frontend (Next.js 15)**: A client-side application that communicates with the backend via a REST API. It handles user interactions, dashboard views, and the marketplace UI.
+- **Backend (NestJS)**: A robust server-side application that manages business logic, authentication, and database interactions through Prisma ORM.
+- **Database (PostgreSQL)**: Stores user data, trade listings, project milestones, and payment records.
+- **External Integrations**:
+    - **Google Gemini**: Powers the AI Trade Coach for readiness insights.
+    - **Paystack/Flutterwave**: Handles secure financial transactions.
 
 ---
 
@@ -97,7 +122,7 @@ CREATE DATABASE tradeflow;
 
 For a production-ready setup using Docker:
 
-1.  Create a root-level `.env` file (see `DEPLOYMENT.md`).
+1.  Create a root-level `.env` file by combining necessary backend and frontend variables.
 2.  Run the following command:
     ```bash
     docker-compose up -d --build
